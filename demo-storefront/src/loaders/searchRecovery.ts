@@ -116,6 +116,31 @@ function parseDecision(value: unknown): RecoveryDecisionDto | null {
   return value as unknown as RecoveryDecisionDto;
 }
 
+/**
+ * PT-BR localization seam for the deterministic CLARIFY texts. The domain
+ * layer (agent-service) is locale-neutral English; the storefront UI is
+ * PT-BR, so we translate the known fallback prompt/options here. LLM-written
+ * prompts (already instructed to answer in PT-BR) pass through unchanged.
+ */
+const PT_BR_FALLBACKS: Record<string, string> = {
+  "I couldn't find a match for your request. Could you adjust your constraints?":
+    "Não encontrei exatamente o que você pediu. Consegue ajustar o que procura (categoria, tamanho, preço)?",
+  "Could you tell me more about what you're looking for?":
+    "Pode me contar um pouco mais sobre o que você procura?",
+};
+
+const PT_BR_CHIPS: Record<string, string> = {
+  "Relax a constraint": "Ajustar um critério",
+  "Try a different category": "Tentar outra categoria",
+  "What category of item?": "Qual categoria de item?",
+  "What's your budget?": "Qual o seu orçamento?",
+  "What size or color?": "Qual tamanho ou cor?",
+};
+
+function localizeOptions(options: string[]): string[] {
+  return options.map((o) => PT_BR_CHIPS[o] ?? o);
+}
+
 /** Mapeia o RecoveryDecision do V2 para o shape consumido pelo overlay. */
 function toRecoveryResult(decision: RecoveryDecisionDto): RecoveryResult | null {
   if (decision.route === "NATIVE_OK") return null;
@@ -136,10 +161,11 @@ function toRecoveryResult(decision: RecoveryDecisionDto): RecoveryResult | null 
     return {
       session_id: decision.sessionId,
       products: [],
-      explanation: decision.refinementPrompt ??
+      explanation: PT_BR_FALLBACKS[decision.refinementPrompt ?? ""] ??
+        decision.refinementPrompt ??
         "Não consegui identificar exatamente o que você procura. Pode me dar mais detalhes?",
       follow_up_question: "",
-      refinement_options: decision.refinementOptions,
+      refinement_options: localizeOptions(decision.refinementOptions),
     };
   }
 
@@ -149,7 +175,7 @@ function toRecoveryResult(decision: RecoveryDecisionDto): RecoveryResult | null 
     products,
     explanation: "Separei algumas opções do catálogo que podem atender ao que você procura.",
     follow_up_question: "Quer que eu refine por preço, tamanho ou estilo?",
-    refinement_options: decision.refinementOptions,
+    refinement_options: localizeOptions(decision.refinementOptions),
   };
 }
 

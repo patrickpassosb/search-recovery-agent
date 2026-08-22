@@ -79,7 +79,17 @@ export async function evaluateRecovery(
   llm?: GeminiClient,
 ): Promise<RecoveryDecision> {
   const constraints = extractConstraints(input.query);
-  const results = await adapter.search(input.query, constraints);
+  let results = await adapter.search(input.query, constraints);
+  if (results.length === 0 && constraints.length > 0) {
+    // Constraint-driven retry: on refine, the combined query often carries
+    // tokens that never appear in catalog text (the original failed term,
+    // PT-BR replies like "moletom"). Searching by canonical constraint
+    // values (e.g. "hoodie m") keeps recovery constraint-driven.
+    const repairedQuery = constraints
+      .map((c) => String(c.value))
+      .join(" ");
+    results = await adapter.search(repairedQuery, constraints);
+  }
   const candidates = toCatalogCandidates(results.map((r) => r.product));
   const decision = route(input.nativeResultIds ?? [], candidates, constraints, {
     sessionId: input.sessionId,
@@ -94,7 +104,7 @@ export async function evaluateRecovery(
       const PROMPT_WRITER_TIMEOUT_MS = 5_000;
       const prompt = await Promise.race([
         llm.generateText(
-          `Shopper query: ${input.query}\nWrite one targeted clarification question.`,
+          `Shopper query: ${input.query}\nWrite one short, targeted clarification question in Portuguese (PT-BR). Only the question, no preamble.`,
           "refinement-prompt",
         ),
         new Promise<never>((_, reject) =>
