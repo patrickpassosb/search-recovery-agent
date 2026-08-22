@@ -81,8 +81,24 @@ const CATEGORY_MAP: Record<string, string> = {
   sweaters: "sweater",
   // hoodies
   sweatshirts: "hoodie",
+  hoodies: "hoodie",
+  "hoodies & sweatshirts": "hoodie",
+  "hoodies sweatshirts": "hoodie",
   windbreakers: "hoodie",
   fleece: "hoodie",
+  // stickers (demo store collections: "Stickers", "deco-stickers")
+  sticker: "sticker",
+  stickers: "sticker",
+  "deco stickers": "sticker",
+  // generic demo-store collections
+  shoes: "shoes",
+  shoe: "shoes",
+  shorts: "pants",
+  bottoms: "pants",
+  accessory: "accessory",
+  accessories: "accessory",
+  "jackets outerwear": "jacket",
+  "jackets & outerwear": "jacket",
   // jackets
   jackets: "jacket",
   "bomber jackets": "jacket",

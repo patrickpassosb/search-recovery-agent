@@ -40,6 +40,10 @@ const CATALOG_QUERY = `query Catalog {
         description
         vendor
         productType
+        tags
+        collections(first: 10) {
+          edges { node { title handle } }
+        }
         priceRange { minVariantPrice { amount currencyCode } }
         featuredImage { url }
         variants(first: 100) {
@@ -103,12 +107,25 @@ function mapProduct(node: Record<string, unknown>, index: number): CatalogProduc
   const minVariantPrice = asRecord(priceRange.minVariantPrice);
   const featuredImage = node.featuredImage as { url?: string } | null;
 
+  const collections = (node.collections ?? {}) as {
+    edges?: Array<{ node?: { title?: string; handle?: string } }>
+  };
+  const categoryPath = [
+    ...(node.productType ? [String(node.productType)] : []),
+    // This store leaves productType empty; collections carry the category
+    // signal (e.g. "hoodies-sweatshirts", "shirts", "stickers"). Without
+    // them, every hard category constraint filters the entire catalog out.
+    ...(collections.edges ?? []).flatMap(({ node: c }) =>
+      [c?.handle, c?.title].filter((s): s is string => Boolean(s)),
+    ),
+  ];
+
   return {
     productId: String(node.id ?? ""),
     title: String(node.title ?? ""),
     description: node.description ? String(node.description) : "",
     brand: node.vendor ? String(node.vendor) : "",
-    categoryPath: node.productType ? [String(node.productType)] : [],
+    categoryPath,
     price: Number(minVariantPrice.amount ?? 0),
     currency: minVariantPrice.currencyCode
       ? String(minVariantPrice.currencyCode)
