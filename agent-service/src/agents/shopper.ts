@@ -8,7 +8,7 @@ import {
   ShopperConstraintSchema,
   type RecoveryDecision,
 } from "../domain/schemas.js";
-import { route, validateCandidates } from "../domain/solver.js";
+import { isAmbiguousIntent, route, validateCandidates } from "../domain/solver.js";
 import type { RecoverySession, SessionStore } from "../config/sessions.js";
 import { createAdkModel, GeminiClient, type GeminiClientOptions } from "../llm/gemini.js";
 import { toCatalogCandidates } from "./catalog-bridge.js";
@@ -91,9 +91,54 @@ export async function evaluateRecovery(
     results = await adapter.search(repairedQuery, constraints);
   }
   const candidates = toCatalogCandidates(results.map((r) => r.product));
-  const decision = route(input.nativeResultIds ?? [], candidates, constraints, {
+  let decision = route(input.nativeResultIds ?? [], candidates, constraints, {
     sessionId: input.sessionId,
   });
+
+  if (
+    decision.route === "CLARIFY" &&
+    constraints.length > 0 &&
+    !isAmbiguousIntent(constraints) &&
+    adapter.listProducts
+  ) {
+    // Disclosed constraint fallback (BRIEF.md jornada: the agent must show
+    // 3+ relevant products automatically on a zero-results search, not just
+    // ask a question). The query term itself has no catalog coverage (e.g.
+    // "zeeker"), so we surface available in-catalog options that still
+    // satisfy the shopper's hard constraints (e.g. size M). The storefront
+    // header already discloses "não encontramos exatamente ...".
+    const all = validateCandidates(
+      toCatalogCandidates(await adapter.listProducts()),
+      constraints,
+    ).valid;
+    // Presentation preference for the fallback surface: in-stock items with
+    // a real price (the demo store has $0 test products), one card per
+    // distinct product.
+    const priced = all.filter((v) => v.candidate.price > 0);
+    const pool = priced.length >= 1 ? priced : all;
+    const seen = new Set<string>();
+    const distinct: CandidateEvaluation[] = [];
+    for (const v of pool) {
+      if (seen.has(v.candidate.productId)) continue;
+      seen.add(v.candidate.productId);
+      distinct.push(v);
+      if (distinct.length >= 12) break;
+    }
+    if (distinct.length >= 1) {
+      decision = route(
+        input.nativeResultIds ?? [],
+        distinct.map((v) => v.candidate),
+        constraints,
+        { sessionId: input.sessionId },
+      );
+      if (decision.route === "RECOVER") {
+        decision.activationReasons = [
+          ...decision.activationReasons,
+          "query term not found in catalog; showing in-stock options that satisfy the shopper's hard constraints",
+        ];
+      }
+    }
+  }
 
   if (decision.route === "CLARIFY" && llm) {
     try {
