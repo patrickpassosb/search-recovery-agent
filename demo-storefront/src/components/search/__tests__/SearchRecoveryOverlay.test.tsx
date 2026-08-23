@@ -201,7 +201,7 @@ describe("SearchRecoveryOverlay", () => {
     const maskedCarousel = screen.getByRole("region", { name: "Produtos recomendados" });
     expect(maskedCarousel.getAttribute("data-carousel-layout")).toBe("masked");
     expect(maskedCarousel.querySelector("[data-card]")?.className).toContain("snap-center");
-    expect(maskedCarousel.querySelector("[data-card]")?.className).toContain("h-[16.5rem]");
+    expect(maskedCarousel.querySelector("[data-card]")?.className).toContain("h-[10.5rem]");
 
     masked.unmount();
     renderOverlay({ variant: "inline", carouselLayout: "wide" });

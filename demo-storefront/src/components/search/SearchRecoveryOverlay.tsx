@@ -163,7 +163,7 @@ function ProductCarousel({
   const pausedRef = useRef(false);
 
   const cardWidth = layout === "masked" ? 240 : 320;
-  const cardHeight = layout === "masked" ? "h-[16.5rem]" : "h-[18.5rem]";
+  const cardHeight = layout === "masked" ? "h-[10.5rem]" : "h-[18.5rem]";
 
   // Atualiza o índice ativo conforme o scroll do track (indicador de paginação).
   useEffect(() => {
@@ -258,7 +258,7 @@ function ProductCarousel({
                   className="block focus-visible:ring-2"
                 >
                   <div
-                    className={`${layout === "masked" ? "h-16" : "h-[5.5rem]"} w-full overflow-hidden rounded-md`}
+                    className={`${layout === "masked" ? "h-11" : "h-[5.5rem]"} w-full overflow-hidden rounded-md`}
                     style={{ backgroundColor: theme.colors.surface }}
                   >
                     {p.image ? (
@@ -279,7 +279,7 @@ function ProductCarousel({
                 </a>
               ) : (
                 <div
-                  className={`${layout === "masked" ? "h-16" : "h-[5.5rem]"} w-full overflow-hidden rounded-md`}
+                  className={`${layout === "masked" ? "h-11" : "h-[5.5rem]"} w-full overflow-hidden rounded-md`}
                   style={{ backgroundColor: theme.colors.surface }}
                 >
                   {p.image ? (
@@ -302,7 +302,7 @@ function ProductCarousel({
                 {url ? (
                   <a
                     href={url}
-                    className="line-clamp-2 block text-sm font-medium leading-snug hover:underline focus-visible:ring-2"
+                    className={`${layout === "masked" ? "line-clamp-1" : "line-clamp-2"} block text-sm font-medium leading-snug hover:underline focus-visible:ring-2`}
                     style={{ color: theme.colors.text }}
                   >
                     {p.title}
@@ -782,8 +782,8 @@ export default function SearchRecoveryOverlay({
       aria-label={theme.copy.dialogAria}
       className={`relative flex w-full flex-col overflow-hidden bg-white ${
         variant === "inline"
-          ? "max-w-full rounded-md border"
-          : `mx-3 mb-3 max-w-md rounded-xl shadow-2xl sm:mb-0 ${isSuccess ? "ring-2" : ""}`
+          ? "max-h-[60vh] max-w-full rounded-md border"
+          : `mx-3 mb-3 max-h-[85vh] max-w-md rounded-xl shadow-2xl sm:mb-0 ${isSuccess ? "ring-2" : ""}`
       }`}
       style={{
         fontFamily: theme.fonts.body,
@@ -833,7 +833,7 @@ export default function SearchRecoveryOverlay({
       <div
         ref={messagesContainerRef}
         data-chat-scroll
-        className="flex max-h-[68vh] min-h-40 flex-col gap-3 overflow-y-auto p-4"
+        className="flex min-h-32 flex-1 flex-col gap-3 overflow-y-auto p-4"
         style={{ backgroundColor: theme.colors.surface }}
       >
         {flow.status === "loading" && (

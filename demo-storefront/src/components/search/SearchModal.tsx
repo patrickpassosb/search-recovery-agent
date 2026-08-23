@@ -286,7 +286,7 @@ export default function SearchModal({
         role="dialog"
         aria-modal="true"
         aria-label={copy.searchAriaLabel}
-        className="relative mx-3 mt-24 flex w-full max-w-2xl flex-col gap-4 rounded-sm bg-white p-4 shadow-xl"
+        className="relative mx-3 mt-16 flex max-h-[85vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-sm bg-white p-4 shadow-xl"
       >
         <form action={ACTION} method="get" onSubmit={onSubmit} className="flex items-center gap-3">
           <Icon id="search" size={20} className="shrink-0 text-ink" />
