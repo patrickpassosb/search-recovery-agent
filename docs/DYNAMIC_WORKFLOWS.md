@@ -73,3 +73,17 @@ No token budgets — free spend with full accounting. Structural bounds only: `m
 | D1 (2026-08-20) | 1.6M | $0.99 | 9 agents, W00/W02/W03 complete |
 | D2 (2026-08-21) | 6.5M | ~$2.50 est | W04 domain + W06 catalog/adapters, 9 agents, 3x fail-then-fix reviews |
 | D3 (2026-08-22) | 12.4M | ~$5 est | W05 ADK agent pass-first-review, W09 UX fail-then-fix, D3 gate PASS |
+
+### D5 — ux-restore + visual fix (2026-08-25)
+
+- First attempt: 4 agents → aborted (Olimpo `deepseek-v4-pro:cloud` empty-output 4x in a row). Cost: 0 tokens.
+- Relaunch on strongest tiers: 8 agents, ~9.7M tok on `kimi-k3` + `gpt-5.6-sol` (Codex).
+- SR: already-landed 9b70ada fix preserved; implementer tried to rewrite the retry but reviewer vetoed (lesson 6: cross-model reviewers stop duplicate work).
+- UX: all Gabriel asks landed: bigger images (h-56/64), no carousel, chips under grid, diagnostics drawer, EN storefront.
+- VF: chips got real affordances/active states, CLARIFY dead space filled, cart CTA brand blue, drawer subtlety fixed. Vision re-score: 4.9 → TBD (will re-verify).
+- Orchestrator fixes: currency pass-through (BRL vs USD), debug-gate strict, minicart drawer on add, CLARIFY 8s timeout, EN prompt-writer.
+- Tests: store/svc/mcp/agent all 0 fail after workflow.
+- Total spend from session: D5 workflow (~5.2M tok) + D6 VF (~2.9M) + manual = ~8M tok on strongest models.
+
+## Daily spend (updated)
+| D5 (2026-08-25) | ux-restore+VF | ~8.1M | $0 (Codex sub, no meter) | strongest models proved the vision loop catches real regressions |
