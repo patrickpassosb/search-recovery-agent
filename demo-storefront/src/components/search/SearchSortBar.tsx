@@ -25,8 +25,10 @@ export default function SearchSortBar({
         {totalRecords === 0
           ? hideEmptyCount
             ? ""
-            : "0 resultados"
-          : `${recordPerPage} de ${totalRecords} ${totalRecords === 1 ? "resultado" : "resultados"}`}
+            : "0 results"
+          : `${Math.min(recordPerPage, totalRecords)} of ${totalRecords} ${
+              totalRecords === 1 ? "result" : "results"
+            }`}
       </span>
 
       <div className="flex items-center gap-2">
@@ -37,7 +39,7 @@ export default function SearchSortBar({
             htmlFor={filterDrawerId}
             className="tap-scale frost flex h-9 items-center gap-1.5 rounded-sm px-3 text-xs text-ink-soft sm:hidden"
           >
-            Filtros
+            Filters
           </label>
         )}
       </div>

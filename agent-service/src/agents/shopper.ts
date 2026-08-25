@@ -149,7 +149,7 @@ export async function evaluateRecovery(
       const PROMPT_WRITER_TIMEOUT_MS = 5_000;
       const prompt = await Promise.race([
         llm.generateText(
-          `Shopper query: ${input.query}\nWrite one short, targeted clarification question in Portuguese (PT-BR). Only the question, no preamble.`,
+          `Shopper query: ${input.query}\nWrite one short, targeted clarification question in English. Only the question, no preamble.`,
           "refinement-prompt",
         ),
         new Promise<never>((_, reject) =>
@@ -162,6 +162,35 @@ export async function evaluateRecovery(
       if (prompt.trim()) decision.refinementPrompt = prompt.trim();
     } catch {
       // Keep the deterministic prompt on LLM failure or timeout.
+    }
+  }
+
+  // RECOVER decisions carry refinement chips so the storefront can offer
+  // one-tap narrowing (plan §3.3). Derived deterministically from the cards
+  // themselves — never invented: price bands come from the actual price
+  // spread, and we only suggest "under $X" bands the current set satisfies.
+  if (decision.route === "RECOVER" && decision.cards.length > 0) {
+    const prices = decision.cards.map((c) => c.price).sort((a, b) => a - b);
+    const minPrice = prices[0];
+    const maxPrice = prices[prices.length - 1];
+    const hasHardPrice = decision.constraints.some(
+      (c) => c.kind === "price_max" && c.hardness === "hard",
+    );
+    const options: string[] = [];
+    if (!hasHardPrice) {
+      // Symbols matched to the catalog currency so chips read correctly
+      // (BRL store should not show "$").
+      const ccy = decision.cards[0]?.currency;
+      const sym = ccy === "BRL" ? "R$" : ccy === "EUR" ? "€" : ccy === "GBP" ? "£" : "$";
+      const lowerBand = Math.max(10, Math.floor(minPrice / 10) * 10);
+      if (lowerBand < minPrice) options.push(`under ${sym}${lowerBand}`);
+      const upperBand = Math.ceil(maxPrice / 10) * 10;
+      const upper = `under ${sym}${upperBand}`;
+      if (upper !== options[options.length - 1]) options.push(upper);
+    }
+    decision.refinementOptions = options.slice(0, 3);
+    if (!decision.refinementPrompt) {
+      decision.refinementPrompt = "Want me to narrow these down?";
     }
   }
 

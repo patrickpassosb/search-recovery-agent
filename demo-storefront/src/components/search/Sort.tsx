@@ -34,14 +34,14 @@ const getNavTarget = (href: string, value: string) => {
 };
 
 const labels: Record<string, string> = {
-  "relevance:desc": "Relevância",
-  "price:desc": "Maior preço",
-  "price:asc": "Menor preço",
-  "orders:desc": "Mais vendidos",
-  "name:desc": "Nome — Z a A",
-  "name:asc": "Nome — A a Z",
-  "release:desc": "Mais recentes",
-  "discount:desc": "Maior desconto",
+  "relevance:desc": "Relevance",
+  "price:desc": "Price — high to low",
+  "price:asc": "Price — low to high",
+  "orders:desc": "Best sellers",
+  "name:desc": "Name — Z to A",
+  "name:asc": "Name — A to Z",
+  "release:desc": "Newest",
+  "discount:desc": "Biggest discount",
 };
 
 export default function Sort({ sortOptions, url }: Props) {
@@ -65,7 +65,7 @@ export default function Sort({ sortOptions, url }: Props) {
   return (
     <>
       <label htmlFor="sort" className="sr-only">
-        Ordenar por
+        Sort by
       </label>
       <select
         id="sort"

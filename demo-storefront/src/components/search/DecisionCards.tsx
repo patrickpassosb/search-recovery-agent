@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAddToCart } from "../../platform/cart";
+import { MINICART_DRAWER_ID } from "../../constants";
 import { invoke } from "../../runtime";
 import { recovaDefaultTheme } from "./recovaTheme";
 import RecoveryDiagnostics from "./RecoveryDiagnostics";
@@ -21,6 +22,66 @@ import type { ConstraintKind, DecisionCard, RecoveryDecision } from "../../loade
 
 const theme = recovaDefaultTheme;
 
+const CHIP_TINT = `${theme.colors.primary}1A`; // 10% brand-blue hover tint
+
+/**
+ * Refinement chip — reads as a tappable affordance, not a gray pill.
+ * Idle: brand-blue border + text on transparent bg; hover: subtle brand tint;
+ * active/pressed: solid brand blue with white text. Min 28px touch height.
+ */
+function RefineChip({
+  label,
+  onClick,
+  disabled,
+  active,
+  size = "md",
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  size?: "md" | "lg";
+}) {
+  const [pressed, setPressed] = useState(false);
+  const solid = Boolean(active) || pressed;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={solid}
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      onBlur={() => setPressed(false)}
+      className={`rounded-full border font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 disabled:opacity-40 ${
+        size === "lg" ? "min-h-[36px] px-4 py-1.5 text-sm" : "min-h-[28px] px-3 py-1 text-xs"
+      }`}
+      style={
+        solid
+          ? {
+              backgroundColor: theme.colors.primary,
+              borderColor: theme.colors.primary,
+              color: "#FFFFFF",
+            }
+          : {
+              backgroundColor: "transparent",
+              borderColor: theme.colors.primary,
+              color: theme.colors.primary,
+            }
+      }
+      onMouseEnter={(event) => {
+        if (!solid) event.currentTarget.style.backgroundColor = CHIP_TINT;
+      }}
+      onMouseLeave={(event) => {
+        if (!solid) event.currentTarget.style.backgroundColor = "transparent";
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 const CONSTRAINT_LABELS: Record<ConstraintKind, string> = {
   category: "category",
   price_max: "price",
@@ -30,8 +91,17 @@ const CONSTRAINT_LABELS: Record<ConstraintKind, string> = {
   intended_use: "intended use",
 };
 
-function formatPrice(price: number): string {
-  return `$${price.toFixed(2)}`;
+function formatPrice(price: number, currency?: string | null): string {
+  const code = currency ?? "USD";
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "narrowSymbol",
+    }).format(price);
+  } catch {
+    return `$${price.toFixed(2)}`;
+  }
 }
 
 /** Green check icon — icon only, no text (brand rule). */
@@ -119,56 +189,87 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
       <section
         aria-live="polite"
         aria-label="Search clarification"
-        className="flex w-full flex-col gap-3 rounded-lg border p-4"
+        className="flex w-full flex-col overflow-hidden rounded-lg border"
         style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.cardBg }}
       >
-        <p className="text-sm font-medium" style={{ color: theme.colors.text }}>
-          No exact match for &ldquo;{query}&rdquo;
-        </p>
-        <p className="text-sm" style={{ color: theme.colors.muted }}>
-          {decision.refinementPrompt ?? "Tell me a bit more about what you are looking for."}
-        </p>
-        {decision.refinementOptions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {decision.refinementOptions.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => refineWith(option)}
-                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-80"
-                style={{ borderColor: theme.colors.primary, color: theme.colors.primary }}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        )}
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const input = event.currentTarget.elements.namedItem(
-              "clarify",
-            ) as HTMLInputElement | null;
-            if (input?.value.trim()) refineWith(input.value.trim());
-          }}
+        {/* Reassuring brand header — the agent is present, not a dead page. */}
+        <header
+          className="flex items-center gap-2 border-b px-4 py-2.5"
+          style={{ borderColor: theme.colors.border }}
         >
-          <input
-            name="clarify"
-            type="text"
-            placeholder="e.g. under $50, size M…"
-            aria-label="Refine your search"
-            className="grow rounded-md border px-3 py-2 text-sm outline-none"
-            style={{ borderColor: theme.colors.border, color: theme.colors.text }}
-          />
-          <button
-            type="submit"
-            className="rounded-md px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-80"
-            style={{ backgroundColor: theme.colors.primary }}
+          <img src="/recova/logo-icone.svg" alt="" width={20} height={20} aria-hidden="true" />
+          <span
+            className="text-xs font-semibold"
+            style={{ color: theme.colors.muted, fontFamily: theme.fonts.display }}
           >
-            Refine
-          </button>
-        </form>
+            Recova — search assistant
+          </span>
+        </header>
+
+        {/* Generous brand-tinted visual block: large icon, no fake imagery. */}
+        <div
+          className="flex flex-col items-center gap-3 px-6 py-8 text-center"
+          style={{ backgroundColor: CHIP_TINT }}
+        >
+          <img
+            src="/recova/logo-icone.svg"
+            alt=""
+            width={72}
+            height={72}
+            aria-hidden="true"
+            className="select-none"
+          />
+          <p
+            className="text-base font-semibold"
+            style={{ color: theme.colors.text, fontFamily: theme.fonts.display }}
+          >
+            No exact match for &ldquo;{query}&rdquo;
+          </p>
+          <p className="text-sm" style={{ color: theme.colors.muted }}>
+            {decision.refinementPrompt ?? "Tell me a bit more about what you are looking for."}
+          </p>
+          {decision.refinementOptions.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              {decision.refinementOptions.map((option) => (
+                <RefineChip
+                  key={option}
+                  label={option}
+                  size="lg"
+                  onClick={() => refineWith(option)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 p-4">
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const input = event.currentTarget.elements.namedItem(
+                "clarify",
+              ) as HTMLInputElement | null;
+              if (input?.value.trim()) refineWith(input.value.trim());
+            }}
+          >
+            <input
+              name="clarify"
+              type="text"
+              placeholder="e.g. under $50, size M…"
+              aria-label="Refine your search"
+              className="grow rounded-md border px-3 py-2 text-sm outline-none"
+              style={{ borderColor: theme.colors.border, color: theme.colors.text }}
+            />
+            <button
+              type="submit"
+              className="rounded-md px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-80"
+              style={{ backgroundColor: theme.colors.primary }}
+            >
+              Refine
+            </button>
+          </form>
+        </div>
         <RecoveryDiagnostics decision={decision} />
       </section>
     );
@@ -187,7 +288,17 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
   );
 
   const handleAddToCart = (card: DecisionCard) => {
-    addToCart.mutate({ merchandiseId: card.variantId, quantity: 1 });
+    addToCart.mutate(
+      { merchandiseId: card.variantId, quantity: 1 },
+      {
+        // Open the minicart drawer so the add is visible without hunting for
+        // the bag icon (vision-review fix: add had no confirmation affordance).
+        onSuccess: () => {
+          const drawer = document.getElementById(MINICART_DRAWER_ID);
+          if (drawer instanceof HTMLInputElement) drawer.checked = true;
+        },
+      },
+    );
   };
 
   const handleBuyNow = (card: DecisionCard) => {
@@ -253,7 +364,7 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
                   {card.title}
                 </h3>
                 <p className="text-sm font-bold" style={{ color: theme.colors.primary }}>
-                  {formatPrice(card.price)}
+                  {formatPrice(card.price, card.currency)}
                 </p>
               </div>
 
@@ -358,25 +469,25 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
         {current.refinementOptions.length > 0 && (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Refine your search">
             {current.refinementOptions.map((chip) => (
-              <button
+              <RefineChip
                 key={chip}
-                type="button"
+                label={chip}
                 onClick={() => refineRecover(chip)}
                 disabled={refining !== null}
-                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-opacity motion-reduce:transition-none hover:opacity-80 focus-visible:ring-2 disabled:opacity-40"
-                style={{ borderColor: theme.colors.primary, color: theme.colors.primary }}
-              >
-                {chip}
-              </button>
+                active={refining === chip}
+              />
             ))}
           </div>
         )}
 
         {/* Soft hint: the solver caps at three cards, so instead of a "show
-            more" expander we invite a refinement to surface other options. */}
-        <p className="text-xs" style={{ color: theme.colors.muted }}>
-          Refine to see more options
-        </p>
+            more" expander we invite a refinement to surface other options.
+            Hidden when chips are already rendered (they ARE the invitation). */}
+        {current.refinementOptions.length === 0 && (
+          <p className="text-xs" style={{ color: theme.colors.muted }}>
+            Refine to see more options
+          </p>
+        )}
 
         {refining !== null && (
           <div

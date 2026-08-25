@@ -288,6 +288,7 @@ export function toCatalogCandidate(
     title: product.title,
     imageUrl: product.imageUrls[0] ?? null,
     price: variant.price,
+    currency: product.currency,
     available: variant.available,
     selectedOptions: variant.options.map((o) => ({
       name: o.name,

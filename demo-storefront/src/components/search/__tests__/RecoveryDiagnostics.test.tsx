@@ -53,7 +53,7 @@ describe("RecoveryDiagnostics", () => {
   it("renders the toggle when debug is enabled, collapsed by default", () => {
     render(<RecoveryDiagnostics decision={makeDecision()} debug />);
 
-    const toggle = screen.getByRole("button", { name: "Why is this here? (debug)" });
+    const toggle = screen.getByRole("button", { name: "debug" });
     expect(toggle).toBeTruthy();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
 
@@ -65,7 +65,7 @@ describe("RecoveryDiagnostics", () => {
   it("expands to show route, strategy, hard/soft constraints and rejections", () => {
     render(<RecoveryDiagnostics decision={makeDecision()} debug />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Why is this here? (debug)" }));
+    fireEvent.click(screen.getByRole("button", { name: "debug" }));
 
     expect(screen.getByText("RECOVER")).toBeTruthy();
     expect(screen.getByText("SOFT_PREFERENCE_RELAXATION")).toBeTruthy();
@@ -88,7 +88,7 @@ describe("RecoveryDiagnostics", () => {
         debug
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Why is this here? (debug)" }));
+    fireEvent.click(screen.getByRole("button", { name: "debug" }));
 
     expect(screen.getAllByText("None").length).toBe(2);
   });
@@ -97,7 +97,7 @@ describe("RecoveryDiagnostics", () => {
     window.history.pushState({}, "", "/?debug=1");
     try {
       render(<RecoveryDiagnostics decision={makeDecision()} />);
-      expect(screen.getByRole("button", { name: "Why is this here? (debug)" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "debug" })).toBeTruthy();
     } finally {
       window.history.pushState({}, "", "/");
     }

@@ -33,7 +33,13 @@ function isDebugEnabled(debug?: boolean): boolean {
     // `import.meta.env` may not exist outside Vite — treat as not-dev.
   }
   try {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug")) {
+    if (
+      typeof window !== "undefined" &&
+      (() => {
+        const v = new URLSearchParams(window.location.search).get("debug");
+        return v !== null && v !== "" && v !== "0" && v !== "false";
+      })()
+    ) {
       return true;
     }
   } catch {
@@ -54,20 +60,13 @@ export default function RecoveryDiagnostics({ decision, debug }: RecoveryDiagnos
   if (!isDebugEnabled(debug)) return null;
 
   return (
-    <section aria-label="Recovery diagnostics" className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="self-start rounded-md border px-2 py-1 text-xs font-semibold transition-opacity hover:opacity-80 focus-visible:ring-2"
-        style={{ borderColor: theme.colors.border, color: theme.colors.muted }}
-      >
-        Why is this here? (debug)
-      </button>
-
+    <section
+      aria-label="Recovery diagnostics"
+      className="pointer-events-none fixed bottom-3 right-3 z-40 flex max-w-xs flex-col items-end gap-1.5"
+    >
       {open && (
         <div
-          className="flex flex-col gap-3 rounded-md border p-3 text-xs"
+          className="pointer-events-auto flex max-h-64 flex-col gap-2.5 overflow-y-auto rounded-md border p-2.5 font-mono text-[11px] leading-relaxed shadow-lg"
           style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}
         >
           <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
@@ -137,6 +136,18 @@ export default function RecoveryDiagnostics({ decision, debug }: RecoveryDiagnos
           </div>
         </div>
       )}
+
+      {/* Tiny dock chip — deliberately low-contrast so it never competes
+          with the product UI. Collapsed by default. */}
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="pointer-events-auto rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide opacity-60 transition-opacity hover:opacity-100 focus-visible:ring-2"
+        style={{ borderColor: theme.colors.border, color: theme.colors.muted }}
+      >
+        debug
+      </button>
     </section>
   );
 }

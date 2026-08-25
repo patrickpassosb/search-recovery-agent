@@ -32,6 +32,8 @@ export interface CatalogCandidate {
   title: string;
   imageUrl: string | null;
   price: number;
+  /** ISO 4217 code from the source catalog (e.g. "BRL", "USD"). Optional for legacy fixtures. */
+  currency?: string;
   available: boolean;
   selectedOptions: Array<{ name: string; value: string }>;
   attributes: CandidateAttributes;
@@ -117,6 +119,7 @@ export function buildDecisionCards(
       title: c.title,
       imageUrl: c.imageUrl,
       price: c.price,
+      currency: c.currency,
       available: c.available,
       selectedOptions: c.selectedOptions,
       matchScore: score,

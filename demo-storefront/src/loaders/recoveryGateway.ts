@@ -59,6 +59,7 @@ export interface DecisionCard {
   title: string;
   imageUrl: string | null;
   price: number;
+  currency?: string;
   available: boolean;
   selectedOptions: Array<{ name: string; value: string }>;
   matchScore: number;

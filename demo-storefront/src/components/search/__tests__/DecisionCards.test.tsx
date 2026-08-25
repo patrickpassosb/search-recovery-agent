@@ -155,7 +155,8 @@ describe("DecisionCards", () => {
     expect(screen.getByText("Would you like to narrow it down?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Under $50" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Size M" })).toBeTruthy();
-    expect(screen.getByText("Refine to see more options")).toBeTruthy();
+    // When chips render, the "Refine to see more options" dead text is hidden —
+    // the chips themselves are the invitation.
 
     // The chips render after (below) the product grid in document order.
     const section = screen.getByRole("region", { name: "Recovery suggestions" });
@@ -277,5 +278,44 @@ describe("DecisionCards", () => {
       expect(screen.getByText(/Showing the previous matches/)).toBeTruthy();
     });
     expect(screen.getByText("Product 1")).toBeTruthy();
+  });
+});
+
+describe("chip affordances", () => {
+  afterEach(cleanup);
+  it("CLARIFY chips expose brand-blue idle style and a >=28px touch height", () => {
+    renderCards(
+      makeDecision([], "CLARIFY", {
+        refinementPrompt: "Which one?",
+        refinementOptions: ["Under $50", "Size M"],
+      }),
+    );
+
+    const chip = screen.getByRole("button", { name: "Under $50" });
+    // Idle: brand-blue text + border, transparent background.
+    expect(chip.style.borderColor).toBe("#155EEF");
+    expect(chip.style.color).toBe("#155EEF");
+    // Big clarify chips meet/exceed the 28px touch-height floor.
+    expect(chip.className).toContain("min-h-[36px]");
+  });
+
+  it("recovery chips go solid brand blue while their refinement is active", () => {
+    renderCards(
+      makeDecision([makeCard({ productId: "p-1", title: "Product 1" })], "RECOVER", {
+        refinementOptions: ["Under $50"],
+      }),
+    );
+
+    const chip = screen.getByRole("button", { name: "Under $50" });
+    expect(chip.className).toContain("min-h-[28px]");
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+
+    // Pressing a chip flips it to the solid active state.
+    fireEvent.pointerDown(chip);
+    expect(chip.style.backgroundColor).toBe("#155EEF");
+    expect(chip.style.color).toBe("#FFFFFF");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.pointerUp(chip);
+    fireEvent.pointerLeave(chip);
   });
 });

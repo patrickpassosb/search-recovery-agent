@@ -57,7 +57,7 @@ function CartLine({ item, currency }: { item: CartItem; currency: string }) {
     >
       {item.image ? (
         <Image
-          className="rounded border border-base-200 w-16 h-16 object-cover"
+          className="shrink-0 rounded border border-base-200 min-w-16 min-h-16 w-16 h-16 object-cover"
           src={item.image.url}
           alt={item.image.alt ?? item.title}
           width={64}
@@ -65,7 +65,10 @@ function CartLine({ item, currency }: { item: CartItem; currency: string }) {
           loading="lazy"
         />
       ) : (
-        <div className="w-16 h-16 rounded bg-base-200" aria-hidden="true" />
+        <div
+          className="shrink-0 min-w-16 min-h-16 w-16 h-16 rounded bg-base-200"
+          aria-hidden="true"
+        />
       )}
       <div className="flex flex-col grow gap-1">
         <a
@@ -75,7 +78,7 @@ function CartLine({ item, currency }: { item: CartItem; currency: string }) {
           {item.title}
         </a>
         <div className="text-sm text-base-400">{formatPrice(item.price.amount, currency)}</div>
-        <div className="flex items-center justify-between mt-1">
+        <div className="flex items-center justify-between gap-2 mt-1 flex-wrap">
           <QuantityStepper item={item} />
           <button
             type="button"
@@ -117,11 +120,20 @@ function Footer({ cart }: { cart: CartState }) {
       </div>
       <div className="p-4">
         {cart.checkoutUrl ? (
-          <a className="btn btn-primary w-full no-animation" href={cart.checkoutUrl}>
+          <a
+            className="btn w-full no-animation text-white hover:opacity-90"
+            style={{ backgroundColor: "#155EEF" }}
+            href={cart.checkoutUrl}
+          >
             Begin Checkout
           </a>
         ) : (
-          <button type="button" className="btn btn-primary w-full" disabled>
+          <button
+            type="button"
+            className="btn w-full no-animation text-white"
+            style={{ backgroundColor: "#155EEF" }}
+            disabled
+          >
             Begin Checkout
           </button>
         )}

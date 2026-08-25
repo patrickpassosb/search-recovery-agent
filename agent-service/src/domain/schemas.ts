@@ -106,6 +106,7 @@ export const DecisionCardSchema = z.object({
   unknown: z.array(ConstraintKindSchema),
   reason: z.string(),
   rank: z.number(),
+  currency: z.string().optional().describe("ISO 4217 code from the source catalog for price display"),
 });
 export type DecisionCard = z.infer<typeof DecisionCardSchema>;
 
