@@ -74,7 +74,7 @@ class StubRepairAdapter implements CatalogAdapter {
     // Category expansion recovers the shoe product.
     if (
       q.includes("shoes") ||
-      q.includes("sneakers") ||
+      q.includes("sneaker") ||
       q.includes("sandals") ||
       q.includes("tenis") ||
       q.includes("sapato")
@@ -125,6 +125,29 @@ test("QUERY_REPAIR: first-term miss recovers via category expansion", async () =
     adapter.queries.some((q) => q.includes("shoes") || q.includes("sneakers")),
     "repair searched the category synonym family",
   );
+});
+
+test("QUERY_REPAIR: catalog-grounded typo repair turns zeeker into shoe cards", async () => {
+  const adapter = new StubRepairAdapter([makeShoeProduct()]);
+  const decision = await evaluateRecovery(adapter, {
+    query: "zeeker",
+    nativeResultIds: [],
+    sessionId: "repair-zeeker",
+  });
+
+  assert.equal(decision.route, "RECOVER");
+  assert.equal(decision.strategy, "QUERY_REPAIR");
+  assert.ok(decision.cards.length >= 1, "typo repair produces grounded cards");
+  assert.ok(
+    decision.activationReasons.some((reason) =>
+      reason.includes('"zeeker" matched "sneaker"'),
+    ),
+    "decision discloses the catalog-grounded repair",
+  );
+  for (const card of decision.cards) {
+    assert.equal(card.productId, "p_shoes_running");
+    assert.ok(card.satisfied.includes("category"));
+  }
 });
 
 test("QUERY_REPAIR: no category expansion stays CLARIFY (no fabrication)", async () => {

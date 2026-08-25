@@ -2,11 +2,12 @@ import { z } from "zod";
 import { FunctionTool, LlmAgent } from "@google/adk";
 import type { CatalogAdapter } from "../adapters/interfaces.js";
 import { buildDecisionCards, type CatalogCandidate, type CandidateEvaluation } from "../domain/cards.js";
-import { extractConstraints } from "../domain/constraints.js";
+import { CATEGORY_SYNONYMS, extractConstraints } from "../domain/constraints.js";
 import {
   RecoveryDecisionSchema,
   ShopperConstraintSchema,
   type RecoveryDecision,
+  type ShopperConstraint,
 } from "../domain/schemas.js";
 import { isAmbiguousIntent, route, validateCandidates } from "../domain/solver.js";
 import type { RecoverySession, SessionStore } from "../config/sessions.js";
@@ -67,6 +68,98 @@ export interface EvaluateInput {
   sessionId?: string;
 }
 
+interface CatalogGroundedTypoRepair {
+  constraint: ShopperConstraint;
+  products: Awaited<ReturnType<CatalogAdapter["search"]>>;
+  matchedAlias: string;
+}
+
+/** Levenshtein distance for the bounded, single-token typo repair path. */
+function editDistance(left: string, right: string): number {
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j += 1) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1),
+      );
+    }
+    previous.splice(0, previous.length, ...current);
+  }
+  return previous[right.length];
+}
+
+/**
+ * Repair one unknown word only when catalog evidence disambiguates it.
+ *
+ * `zeeker` is equally close to `sneaker` and `speaker`, so edit distance alone
+ * is not authority. We search the closed category vocabulary, validate the
+ * resulting products, and accept the repair only when exactly one canonical
+ * category has grounded catalog coverage. Ambiguous or unsupported terms stay
+ * CLARIFY instead of receiving random bestseller padding.
+ */
+async function findCatalogGroundedTypoRepair(
+  adapter: CatalogAdapter,
+  query: string,
+): Promise<CatalogGroundedTypoRepair | null> {
+  const normalized = query.toLowerCase().trim();
+  if (!/^[a-z]{5,12}$/.test(normalized)) return null;
+
+  const closestByCategory = new Map<
+    string,
+    { alias: string; distance: number; similarity: number }
+  >();
+  for (const [alias, category] of Object.entries(CATEGORY_SYNONYMS)) {
+    if (!/^[a-z]{4,14}$/.test(alias)) continue;
+    const distance = editDistance(normalized, alias);
+    const similarity = 1 - distance / Math.max(normalized.length, alias.length);
+    if (distance > 3 || similarity < 0.55) continue;
+    const prior = closestByCategory.get(category);
+    if (
+      !prior ||
+      similarity > prior.similarity ||
+      (similarity === prior.similarity && distance < prior.distance)
+    ) {
+      closestByCategory.set(category, { alias, distance, similarity });
+    }
+  }
+
+  const candidates = [...closestByCategory.entries()]
+    .sort((a, b) => b[1].similarity - a[1].similarity || a[1].distance - b[1].distance)
+    .slice(0, 4);
+  if (!adapter.listProducts || candidates.length === 0) return null;
+
+  // Use the authoritative candidate evidence path rather than the adapter's
+  // lexical prefilter. Shopify collections can be empty while a real title
+  // (for example "Women's Slides") still grounds the canonical shoe category.
+  const catalog = await adapter.listProducts();
+  const catalogCandidates = toCatalogCandidates(catalog);
+  const grounded = candidates.map(([category, match]) => {
+    const constraint: ShopperConstraint = {
+      kind: "category",
+      value: category,
+      hardness: "hard",
+      sourceText: normalized,
+    };
+    const valid = validateCandidates(catalogCandidates, [constraint]).valid;
+    const validProductIds = new Set(
+      valid.map((evaluation) => evaluation.candidate.productId),
+    );
+    const products = catalog
+      .filter((product) => validProductIds.has(product.productId))
+      .map((product) => ({ product, score: match.similarity }));
+    return products.length > 0
+      ? { constraint, products, matchedAlias: match.alias }
+      : null;
+  });
+  const supported = grounded.filter(
+    (repair): repair is CatalogGroundedTypoRepair => repair !== null,
+  );
+  return supported.length === 1 ? supported[0] : null;
+}
+
 /**
  * Deterministic recovery evaluation: extract constraints → search the catalog
  * → map to candidates → route. The LLM is used only to write a natural
@@ -78,8 +171,19 @@ export async function evaluateRecovery(
   input: EvaluateInput,
   llm?: GeminiClient,
 ): Promise<RecoveryDecision> {
-  const constraints = extractConstraints(input.query);
+  let constraints = extractConstraints(input.query);
   let results = await adapter.search(input.query, constraints);
+  let typoRepair: CatalogGroundedTypoRepair | null = null;
+  if (
+    results.length === 0 &&
+    !constraints.some((constraint) => constraint.kind === "category")
+  ) {
+    typoRepair = await findCatalogGroundedTypoRepair(adapter, input.query);
+    if (typoRepair) {
+      constraints = [...constraints, typoRepair.constraint];
+      results = typoRepair.products;
+    }
+  }
   if (results.length === 0 && constraints.length > 0) {
     // Constraint-driven retry: on refine, the combined query often carries
     // tokens that never appear in catalog text (the original failed term,
@@ -94,6 +198,12 @@ export async function evaluateRecovery(
   let decision = route(input.nativeResultIds ?? [], candidates, constraints, {
     sessionId: input.sessionId,
   });
+  if (typoRepair && decision.route === "RECOVER") {
+    decision.activationReasons = [
+      ...decision.activationReasons,
+      `catalog-grounded typo repair: "${input.query}" matched "${typoRepair.matchedAlias}"`,
+    ];
+  }
 
   if (
     decision.route === "CLARIFY" &&

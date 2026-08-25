@@ -277,6 +277,19 @@ test("cards.max-3: at most three cards are rendered", () => {
   assert.equal(decision.cards.length, 3);
 });
 
+test("cards.one-per-product: variants never consume multiple card slots", () => {
+  const constraints = [c("category", "shoes", "hard")];
+  const shoe = mk("p_shoe", "Canvas Shoe", "shoes", "8", undefined, 40, true);
+  const evaluations = [
+    shoe,
+    { ...shoe, variantId: "v_p_shoe_9", attributes: { ...shoe.attributes, size: "9" } },
+    mk("p_sandal", "Leather Sandal", "shoes", "8", undefined, 55, true),
+  ].map((candidate) => evaluateCandidate(candidate, constraints));
+
+  const cards = buildDecisionCards(evaluations, constraints);
+  assert.deepEqual(cards.map((card) => card.productId), ["p_shoe", "p_sandal"]);
+});
+
 test("cards.no-bestseller-padding: does not pad to reach a count", () => {
   const constraints = [
     c("category", "dress", "hard"),

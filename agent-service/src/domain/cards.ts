@@ -107,10 +107,21 @@ export function buildDecisionCards(
         return a.e.candidate.price - b.e.candidate.price;
       }
       return a.e.candidate.productId.localeCompare(b.e.candidate.productId);
-    })
-    .slice(0, 3);
+    });
 
-  return ranked.map(({ e, score }, i) => {
+  // Variants are separate solver candidates, but shopper-facing cards are
+  // product choices. Keep the best-ranked valid variant for each product so
+  // three size variants never occupy all three recommendation slots.
+  const distinct = [];
+  const seenProductIds = new Set<string>();
+  for (const entry of ranked) {
+    if (seenProductIds.has(entry.e.candidate.productId)) continue;
+    seenProductIds.add(entry.e.candidate.productId);
+    distinct.push(entry);
+    if (distinct.length === 3) break;
+  }
+
+  return distinct.map(({ e, score }, i) => {
     const c = e.candidate;
     return {
       productId: c.productId,
