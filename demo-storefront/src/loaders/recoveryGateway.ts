@@ -83,13 +83,19 @@ export interface RecoveryDecision {
 
 export interface Props {
   /** Shopper query that failed native search. */
-  query: string;
+  query?: string;
   /** Native result IDs (empty when native search returned zero results). */
   nativeResultIds?: string[];
+  /** Action: `evaluate` (default) or `refine` (continue an existing session). */
+  action?: "evaluate" | "refine";
+  /** Session id (required for `refine`). */
+  sessionId?: string;
+  /** Shopper's refinement response (required for `refine`). */
+  userResponse?: string;
 }
 
 const DEFAULT_AGENT_URL = "http://localhost:8080";
-const REQUEST_TIMEOUT_MS = 2500;
+const REQUEST_TIMEOUT_MS = 8000;
 
 /**
  * Runtime validation of the recovery response.
@@ -234,7 +240,29 @@ function agentUrl(): string {
 export default async function recoveryGateway({
   query,
   nativeResultIds = [],
+  action = "evaluate",
+  sessionId,
+  userResponse,
 }: Props): Promise<RecoveryDecision | null> {
+  if (action === "refine") {
+    if (!sessionId || !userResponse) return null;
+
+    try {
+      const res = await fetch(`${agentUrl()}/v1/recovery/refine`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: "demo", sessionId, userResponse }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!res.ok) return null;
+      return parseRecoveryDecision(await res.json());
+    } catch (err) {
+      console.error("[recoveryGateway:refine]", err);
+      return null;
+    }
+  }
+
   if (!query) return null;
 
   try {

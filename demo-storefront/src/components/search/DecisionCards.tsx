@@ -1,5 +1,8 @@
+import { useEffect, useState } from "react";
 import { useAddToCart } from "../../platform/cart";
+import { invoke } from "../../runtime";
 import { recovaDefaultTheme } from "./recovaTheme";
+import RecoveryDiagnostics from "./RecoveryDiagnostics";
 import type { ConstraintKind, DecisionCard, RecoveryDecision } from "../../loaders/recoveryGateway";
 
 /**
@@ -62,9 +65,50 @@ export interface DecisionCardsProps {
 export default function DecisionCards({ decision, query }: DecisionCardsProps) {
   const addToCart = useAddToCart();
 
+  // The decision is swapped in place during refinement (never by navigating),
+  // so the component owns a local copy that starts from the server decision.
+  const [current, setCurrent] = useState<RecoveryDecision>(decision);
+  const [refining, setRefining] = useState<string | null>(null);
+  const [refineError, setRefineError] = useState(false);
+
+  // A new search mounts a new decision object; re-sync so a prop change
+  // (rather than an in-place refine) is still reflected.
+  useEffect(() => {
+    setCurrent(decision);
+    setRefining(null);
+    setRefineError(false);
+  }, [decision]);
+
+  // CLARIFY keeps the historical behaviour: append the chosen option to the
+  // query and re-run native search. (No in-place refinement here.)
   const refineWith = (extra: string) => {
     const next = `${query} ${extra}`.trim();
     window.location.assign(`/s?q=${encodeURIComponent(next)}`);
+  };
+
+  // RECOVER refinement: POST the chip to the agent's refine endpoint through
+  // the gateway loader and swap the decision in place — never navigate away.
+  const refineRecover = async (chip: string) => {
+    // Double-click safe: ignore while a refinement is already in flight.
+    if (refining !== null) return;
+    setRefining(chip);
+    setRefineError(false);
+    try {
+      const next = (await invoke.site.loaders.recoveryGateway({
+        action: "refine",
+        sessionId: current.sessionId,
+        userResponse: chip,
+      })) as RecoveryDecision | null;
+      if (next) {
+        setCurrent(next);
+      } else {
+        setRefineError(true);
+      }
+    } catch {
+      setRefineError(true);
+    } finally {
+      setRefining(null);
+    }
   };
 
   // CLARIFY: the domain refused to guess (no valid candidate). Show the
@@ -125,6 +169,7 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
             Refine
           </button>
         </form>
+        <RecoveryDiagnostics decision={decision} />
       </section>
     );
   }
@@ -135,10 +180,10 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
 
   // The "at most three cards" rule is a domain invariant, but the component
   // still caps defensively so a solver bug can never flood the page.
-  const cards = decision.cards.slice(0, 3);
+  const cards = current.cards.slice(0, 3);
 
   const hardKinds = new Set(
-    decision.constraints.filter((c) => c.hardness === "hard").map((c) => c.kind),
+    current.constraints.filter((c) => c.hardness === "hard").map((c) => c.kind),
   );
 
   const handleAddToCart = (card: DecisionCard) => {
@@ -168,7 +213,7 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
         No exact match for &ldquo;{query}&rdquo;
       </p>
 
-      <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => {
           const satisfiedHard = card.satisfied.filter((kind) => hardKinds.has(kind));
           const unavailable = !card.available;
@@ -184,7 +229,7 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
               }}
             >
               <div
-                className="h-40 w-full overflow-hidden rounded-md"
+                className="h-56 w-full overflow-hidden rounded-md sm:h-64"
                 style={{ backgroundColor: theme.colors.surface }}
               >
                 {card.imageUrl ? (
@@ -302,6 +347,62 @@ export default function DecisionCards({ decision, query }: DecisionCardsProps) {
           );
         })}
       </div>
+
+      {/* Refinement layer (the missing conversations) — under the grid. */}
+      <div className="flex flex-col gap-2">
+        {current.refinementPrompt && (
+          <p className="text-sm" style={{ color: theme.colors.muted }}>
+            {current.refinementPrompt}
+          </p>
+        )}
+        {current.refinementOptions.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Refine your search">
+            {current.refinementOptions.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => refineRecover(chip)}
+                disabled={refining !== null}
+                className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-opacity motion-reduce:transition-none hover:opacity-80 focus-visible:ring-2 disabled:opacity-40"
+                style={{ borderColor: theme.colors.primary, color: theme.colors.primary }}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Soft hint: the solver caps at three cards, so instead of a "show
+            more" expander we invite a refinement to surface other options. */}
+        <p className="text-xs" style={{ color: theme.colors.muted }}>
+          Refine to see more options
+        </p>
+
+        {refining !== null && (
+          <div
+            className="flex items-center gap-2 text-xs"
+            style={{ color: theme.colors.muted }}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="loading loading-spinner loading-xs" />
+            Refining…
+          </div>
+        )}
+
+        {refineError && (
+          <p
+            className="text-xs"
+            style={{ color: theme.colors.danger }}
+            role="status"
+            aria-live="polite"
+          >
+            Couldn&apos;t refresh your options. Showing the previous matches.
+          </p>
+        )}
+      </div>
+
+      <RecoveryDiagnostics decision={current} />
     </section>
   );
 }

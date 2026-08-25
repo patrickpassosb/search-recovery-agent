@@ -94,7 +94,7 @@ describe("SearchRecoveryOverlay", () => {
       })) as typeof fetch;
     renderOverlay();
     await waitFor(() => {
-      expect(screen.getByText(/Não consegui encontrar uma opção/i)).toBeTruthy();
+      expect(screen.getByText(/couldn't find a reliable option/i)).toBeTruthy();
     });
   });
 
@@ -112,12 +112,12 @@ describe("SearchRecoveryOverlay", () => {
     }) as typeof fetch;
 
     renderOverlay({ variant: "inline" });
-    await waitFor(() => expect(screen.getByText(/Não consegui encontrar uma opção/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/couldn't find a reliable option/i)).toBeTruthy());
 
-    fireEvent.change(screen.getByPlaceholderText("Responda ao assistente..."), {
-      target: { value: "quero um tenis" },
+    fireEvent.change(screen.getByPlaceholderText("Reply to the assistant..."), {
+      target: { value: "I want sneakers" },
     });
-    fireEvent.click(screen.getByText("Enviar"));
+    fireEvent.click(screen.getByText("Send"));
 
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
     expect(screen.getByText("High Top Canvas Shoes")).toBeTruthy();
@@ -126,25 +126,25 @@ describe("SearchRecoveryOverlay", () => {
   it("does not render a close button in inline mode", async () => {
     renderOverlay({ variant: "inline" });
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
-    expect(screen.queryByLabelText("Fechar")).toBeNull();
+    expect(screen.queryByLabelText("Close")).toBeNull();
   });
 
   it("keeps a functional close button in popup mode", async () => {
     let closed = false;
     renderOverlay({ variant: "popup", onClose: () => (closed = true) });
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
-    // There are two elements labelled "Fechar" (backdrop + header button);
+    // There are two elements labelled "Close" (backdrop + header button);
     // the header button is the one that closes.
-    const closeButtons = screen.getAllByLabelText("Fechar");
+    const closeButtons = screen.getAllByLabelText("Close");
     fireEvent.click(closeButtons[closeButtons.length - 1]);
     expect(closed).toBe(true);
   });
 
-  it("shows two action buttons per product (Comprar + Adicionar ao carrinho)", async () => {
+  it("shows two action buttons per product (Buy now + Add to cart)", async () => {
     renderOverlay();
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
-    expect(screen.getByText("Comprar")).toBeTruthy();
-    expect(screen.getByText("Adicionar ao carrinho")).toBeTruthy();
+    expect(screen.getByText("Buy now")).toBeTruthy();
+    expect(screen.getByText("Add to cart")).toBeTruthy();
   });
 
   it("keeps purchase actions enabled while carousel autoplay is paused", async () => {
@@ -153,8 +153,8 @@ describe("SearchRecoveryOverlay", () => {
 
     const card = document.querySelector("[data-card]");
     const carousel = card?.parentElement?.parentElement;
-    const buyButton = screen.getByText("Comprar") as HTMLButtonElement;
-    const addButton = screen.getByText("Adicionar ao carrinho") as HTMLButtonElement;
+    const buyButton = screen.getByText("Buy now") as HTMLButtonElement;
+    const addButton = screen.getByText("Add to cart") as HTMLButtonElement;
 
     expect(carousel).toBeTruthy();
     fireEvent.mouseEnter(carousel!);
@@ -183,22 +183,22 @@ describe("SearchRecoveryOverlay", () => {
     ).toEqual(["Mais barato", "Premium"]);
   });
 
-  it('labels refinement choices as "O que você prefere?"', async () => {
+  it('labels refinement choices as "Which one do you prefer?"', async () => {
     renderOverlay({ variant: "inline" });
-    await waitFor(() => expect(screen.getByText("O que você prefere?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Which one do you prefer?")).toBeTruthy());
   });
 
   it("renders products in an accessible coverflow carousel", async () => {
     renderOverlay();
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
-    expect(screen.getByRole("region", { name: "Produtos recomendados" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Recommended products" })).toBeTruthy();
     expect(document.querySelector("[data-card]")).toBeTruthy();
   });
 
   it("uses the requested masked and wide scroll-snap carousel layouts", async () => {
     const masked = renderOverlay({ variant: "inline", carouselLayout: "masked" });
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
-    const maskedCarousel = screen.getByRole("region", { name: "Produtos recomendados" });
+    const maskedCarousel = screen.getByRole("region", { name: "Recommended products" });
     expect(maskedCarousel.getAttribute("data-carousel-layout")).toBe("masked");
     expect(maskedCarousel.querySelector("[data-card]")?.className).toContain("snap-center");
     expect(maskedCarousel.querySelector("[data-card]")?.className).toContain("h-[10.5rem]");
@@ -206,7 +206,7 @@ describe("SearchRecoveryOverlay", () => {
     masked.unmount();
     renderOverlay({ variant: "inline", carouselLayout: "wide" });
     await waitFor(() => expect(screen.getByText(/Encontrei tênis/i)).toBeTruthy());
-    const wideCarousel = screen.getByRole("region", { name: "Produtos recomendados" });
+    const wideCarousel = screen.getByRole("region", { name: "Recommended products" });
     expect(wideCarousel.getAttribute("data-carousel-layout")).toBe("wide");
     expect(wideCarousel.querySelector("[data-card]")?.className).toContain("snap-center");
     expect(wideCarousel.querySelector("[data-card]")?.className).toContain("h-[18.5rem]");
@@ -276,11 +276,11 @@ describe("SearchRecoveryOverlay", () => {
     Object.defineProperty(chat, "scrollHeight", { configurable: true, value: 900 });
     chat.scrollTop = 120;
 
-    fireEvent.change(screen.getByPlaceholderText("Responda ao assistente..."), {
-      target: { value: "quero outro modelo" },
+    fireEvent.change(screen.getByPlaceholderText("Reply to the assistant..."), {
+      target: { value: "show me another style" },
     });
-    fireEvent.click(screen.getByText("Enviar"));
-    await waitFor(() => expect(screen.getByText("quero outro modelo")).toBeTruthy());
+    fireEvent.click(screen.getByText("Send"));
+    await waitFor(() => expect(screen.getByText("show me another style")).toBeTruthy());
     expect(chat.scrollTop).toBe(120);
 
     resolveReply(
@@ -362,8 +362,8 @@ describe("SearchRecoveryOverlay", () => {
     // Volta para timers reais para o waitFor funcionar.
     vi.useRealTimers();
     await waitFor(() => {
-      expect(screen.getByText("Sem conversão")).toBeTruthy();
+      expect(screen.getByText("No purchase")).toBeTruthy();
     });
-    expect(screen.getByText(/não adicionou nada ao carrinho/i)).toBeTruthy();
+    expect(screen.getByText(/didn't add anything to the cart/i)).toBeTruthy();
   });
 });

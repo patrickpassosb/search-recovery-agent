@@ -131,4 +131,25 @@ describe("searchRecoveryLoader (V2 gateway)", () => {
     }) as typeof fetch;
     expect(await searchRecoveryLoader({ query: "x", action: "search_recovery" })).toBeNull();
   });
+
+  it("maps RECOVER/CLARIFY to English-only copy (no PT-BR fallbacks)", async () => {
+    stubFetch(200, v2Decision());
+    const recover = await searchRecoveryLoader({ query: "sneakers", action: "search_recovery" });
+    expect(recover).not.toBeNull();
+    if (recover && "explanation" in recover) {
+      for (const text of [recover.explanation, recover.follow_up_question]) {
+        expect(text).not.toMatch(/Separei|Quer que eu|procura\?|criterio|orçamento|categoria/);
+      }
+      expect(recover.explanation).toMatch(/^I picked some catalog options/);
+      expect(recover.follow_up_question).toMatch(/^Want me to refine/);
+    }
+
+    // CLARIFY with a null prompt falls back to the English default.
+    stubFetch(200, v2Decision({ route: "CLARIFY", cards: [], refinementPrompt: null }));
+    const clarify = await searchRecoveryLoader({ query: "zeeker", action: "search_recovery" });
+    if (clarify && "explanation" in clarify) {
+      expect(clarify.explanation).toMatch(/^I couldn't identify exactly/);
+      expect(clarify.explanation).not.toMatch(/Não consegui/);
+    }
+  });
 });

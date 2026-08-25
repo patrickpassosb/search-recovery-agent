@@ -34,53 +34,53 @@ const SCROLL_LOCK_CLASS = "search-modal-open";
 export interface SearchModalLabels {
   /**
    * @title Loading
-   * @default Buscando…
+   * @default Searching…
    */
   loading?: string;
   /**
    * @title Suggestions title
-   * @default Produtos sugeridos
+   * @default Suggested products
    */
   suggestionsTitle?: string;
   /**
    * @title See all results
-   * @default Ver todos os resultados
+   * @default See all results
    */
   seeAll?: string;
   /**
    * @title Empty state
    * @description `{term}` is replaced with what the shopper typed
-   * @default Nenhum produto encontrado para “{term}”.
+   * @default No products found for “{term}”.
    */
   empty?: string;
   /**
    * @title Search accessible name
    * @description Accessible name of the search trigger, input and dialog
-   * @default Buscar
+   * @default Search
    */
   searchAriaLabel?: string;
   /**
    * @title Close accessible name
    * @description Accessible name of the close button and the backdrop
-   * @default Fechar busca
+   * @default Close search
    */
   closeAriaLabel?: string;
 }
 
 export const DEFAULT_LABELS: Required<SearchModalLabels> = {
-  loading: "Buscando…",
-  suggestionsTitle: "Produtos sugeridos",
-  seeAll: "Ver todos os resultados",
-  empty: "Nenhum produto encontrado para “{term}”.",
-  searchAriaLabel: "Buscar",
-  closeAriaLabel: "Fechar busca",
+  loading: "Searching…",
+  suggestionsTitle: "Suggested products",
+  seeAll: "See all results",
+  empty: "No products found for “{term}”.",
+  searchAriaLabel: "Search",
+  closeAriaLabel: "Close search",
 };
 
 export interface Props {
   /**
    * @title Placeholder
    * @description Message shown in the trigger and in the search input
-   * @default O que você está procurando?
+   * @default What are you looking for?
    */
   placeholder?: string;
   /** @title Modal labels */
@@ -130,7 +130,7 @@ function SuggestionItem({ product, onNavigate }: { product: Product; onNavigate:
 }
 
 export default function SearchModal({
-  placeholder = "O que você está procurando?",
+  placeholder = "What are you looking for?",
   labels,
   variant = "desktop",
 }: Props) {

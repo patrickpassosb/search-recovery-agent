@@ -205,7 +205,7 @@ function ProductCarousel({
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label="Produtos recomendados"
+      aria-label="Recommended products"
       data-carousel-layout={layout}
       className="relative w-full py-2"
       onMouseEnter={() => {
@@ -242,7 +242,7 @@ function ProductCarousel({
               data-card
               role="group"
               aria-roledescription="slide"
-              aria-label={`Produto ${index + 1} de ${products.length}`}
+              aria-label={`Product ${index + 1} of ${products.length}`}
               className={`${cardHeight} flex shrink-0 snap-center flex-col gap-2 overflow-hidden rounded-lg border p-3 shadow-sm transition-shadow hover:shadow-md`}
               style={{
                 backgroundColor: theme.colors.cardBg,
@@ -253,7 +253,7 @@ function ProductCarousel({
               {url ? (
                 <a
                   href={url}
-                  aria-label={`Ver ${p.title}`}
+                  aria-label={`View ${p.title}`}
                   onClick={() => onProductClick(p)}
                   className="block focus-visible:ring-2"
                 >
@@ -359,15 +359,12 @@ function ProductCarousel({
         <div className="shrink-0" aria-hidden="true" style={{ width: Math.round(cardWidth / 2) }} />
       </div>
       {products.length > 1 && (
-        <div
-          className="flex items-center justify-center gap-1.5 pt-1"
-          aria-label="Indicador de paginação"
-        >
+        <div className="flex items-center justify-center gap-1.5 pt-1" aria-label="Pagination">
           {products.map((p, i) => (
             <button
               key={p.id}
               type="button"
-              aria-label={`Ir para o produto ${i + 1}`}
+              aria-label={`Go to product ${i + 1}`}
               onClick={() => {
                 const track = trackRef.current;
                 if (track) track.scrollTo({ left: i * (cardWidth + 12), behavior: "smooth" });
@@ -382,14 +379,11 @@ function ProductCarousel({
         </div>
       )}
       {products.length > 1 && (
-        <div
-          className="flex items-center justify-center gap-2 pt-1"
-          aria-label="Controles do carrossel"
-        >
+        <div className="flex items-center justify-center gap-2 pt-1" aria-label="Carousel controls">
           <button
             type="button"
             onClick={() => move(-1)}
-            aria-label="Produto anterior"
+            aria-label="Previous product"
             className="flex size-11 items-center justify-center rounded-full border text-lg focus-visible:ring-2 hover:opacity-80"
             style={{
               borderColor: theme.colors.border,
@@ -402,7 +396,7 @@ function ProductCarousel({
           <button
             type="button"
             onClick={() => setRotationPaused((paused) => !paused)}
-            aria-label={rotationPaused ? "Retomar rotação" : "Pausar rotação"}
+            aria-label={rotationPaused ? "Resume rotation" : "Pause rotation"}
             className="flex h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-semibold focus-visible:ring-2 hover:opacity-80"
             style={{
               borderColor: theme.colors.border,
@@ -415,7 +409,7 @@ function ProductCarousel({
           <button
             type="button"
             onClick={() => move(1)}
-            aria-label="Próximo produto"
+            aria-label="Next product"
             className="flex size-11 items-center justify-center rounded-full border text-lg focus-visible:ring-2 hover:opacity-80"
             style={{
               borderColor: theme.colors.border,
@@ -504,7 +498,7 @@ export default function SearchRecoveryOverlay({
         setMessages([
           {
             role: "agent",
-            text: "Não consegui encontrar uma opção confiável agora. Você pode tentar outra busca.",
+            text: "I couldn't find a reliable option right now. You can try another search.",
           },
         ]);
         setFlow({ status: "chat" });
@@ -608,13 +602,13 @@ export default function SearchRecoveryOverlay({
   // "Comprar" adiciona e vai ao checkout; "Adicionar ao carrinho" só adiciona.
   const handleAddToCart = (product: RecoveryProduct, goToCheckout: boolean) => {
     lastActivityRef.current = Date.now();
-    setMessages((prev) => [...prev, { role: "user", text: `Quero comprar: ${product.title}` }]);
+    setMessages((prev) => [...prev, { role: "user", text: `I'd like to buy: ${product.title}` }]);
     if (!product.variant_id) {
       setMessages((prev) => [
         ...prev,
         {
           role: "agent",
-          text: "Desculpe, não consegui adicionar este item ao carrinho. Tente por outro produto?",
+          text: "Sorry, I couldn't add this item to the cart. Would you like to try another product?",
         },
       ]);
       setFlow({ status: "chat" });
@@ -637,7 +631,7 @@ export default function SearchRecoveryOverlay({
             ...prev,
             {
               role: "agent",
-              text: `Ótima escolha! 🎉 Adicionei ${product.title} (${formatPrice(product.price)}) ao carrinho.`,
+              text: `Great choice! 🎉 I added ${product.title} (${formatPrice(product.price)}) to your cart.`,
             },
           ]);
           // Instrumentação (Fase C): compra atribuída à sessão exposta.
@@ -655,7 +649,7 @@ export default function SearchRecoveryOverlay({
                 ...prev,
                 {
                   role: "agent",
-                  text: "O item foi adicionado, mas não consegui abrir o checkout. Você pode finalizar pela sacola.",
+                  text: "The item was added, but I couldn't open checkout. You can finish up from your bag.",
                 },
               ]);
               setFlow({ status: "chat" });
@@ -682,7 +676,7 @@ export default function SearchRecoveryOverlay({
             ...prev,
             {
               role: "agent",
-              text: "Não consegui adicionar ao carrinho agora. Pode tentar de novo?",
+              text: "I couldn't add to the cart right now. Can you try again?",
             },
           ]);
           setFlow({ status: "chat" });
@@ -728,7 +722,7 @@ export default function SearchRecoveryOverlay({
         ...prev,
         {
           role: "agent",
-          text: "Ainda não consegui acessar as recomendações. Tente enviar sua mensagem novamente em instantes.",
+          text: "I still couldn't reach the recommendations. Please try sending your message again in a moment.",
         },
       ]);
       return;
@@ -854,10 +848,10 @@ export default function SearchRecoveryOverlay({
             }}
           >
             <p className="font-semibold leading-tight" style={{ color: theme.colors.accent }}>
-              Não encontramos exatamente "{term}"
+              We couldn't find exactly "{term}"
             </p>
             <p className="mt-0.5 leading-snug" style={{ color: theme.colors.muted }}>
-              Mas separamos algumas opções que podem atender ao que você procura.
+              But we picked a few options that might match what you're looking for.
             </p>
           </div>
         )}
@@ -903,7 +897,7 @@ export default function SearchRecoveryOverlay({
                     }}
                   >
                     <p className="text-sm font-bold" style={{ color: theme.colors.text }}>
-                      O que você prefere?
+                      Which one do you prefer?
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {msg.refinementOptions.map((chip) => {
@@ -1073,7 +1067,7 @@ export default function SearchRecoveryOverlay({
                 backgroundColor: "transparent",
               }}
             >
-              Fechar
+              {theme.copy.closeAria}
             </button>
           </div>
         )}

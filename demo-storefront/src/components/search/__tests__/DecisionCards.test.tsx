@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DecisionCards from "../DecisionCards.tsx";
 import type { DecisionCard, RecoveryDecision } from "../../loaders/recoveryGateway";
@@ -10,6 +10,10 @@ import type { DecisionCard, RecoveryDecision } from "../../loaders/recoveryGatew
  * The component is a pure presentational slice: it receives a `RecoveryDecision`
  * and renders at most three grounded cards. We wrap it in a QueryClientProvider
  * because the CTA buttons use `useAddToCart` (which needs the query client).
+ *
+ * Refinement chips POST through `invoke.site.loaders.recoveryGateway`, which
+ * is an RPC to `/deco/invoke/site/loaders/recoveryGateway`. We stub
+ * `globalThis.fetch` to intercept that call and return the refined decision.
  */
 
 function makeCard(overrides: Partial<DecisionCard> = {}): DecisionCard {
@@ -35,6 +39,7 @@ function makeCard(overrides: Partial<DecisionCard> = {}): DecisionCard {
 function makeDecision(
   cards: DecisionCard[],
   route: RecoveryDecision["route"] = "RECOVER",
+  overrides: Partial<RecoveryDecision> = {},
 ): RecoveryDecision {
   return {
     sessionId: "sess-1",
@@ -46,6 +51,7 @@ function makeDecision(
     rejectedCandidates: [],
     refinementPrompt: null,
     refinementOptions: [],
+    ...overrides,
   };
 }
 
@@ -61,8 +67,11 @@ function renderCards(decision: RecoveryDecision, query = "shoes") {
 }
 
 describe("DecisionCards", () => {
+  const originalFetch = globalThis.fetch;
+
   afterEach(() => {
     cleanup();
+    globalThis.fetch = originalFetch;
   });
 
   it("renders three cards with constraint badges and a reassurance line", () => {
@@ -126,5 +135,147 @@ describe("DecisionCards", () => {
     expect(screen.getByText("Product 3")).toBeTruthy();
     expect(screen.queryByText("Product 4")).toBeNull();
     expect(screen.queryByText("Product 5")).toBeNull();
+  });
+
+  it("uses a larger product image area (h-56/h-64)", () => {
+    renderCards(makeDecision([makeCard({ productId: "p-1", title: "Product 1" })]));
+    const image = document.querySelector(".h-56");
+    expect(image).toBeTruthy();
+    expect(image?.className).toContain("sm:h-64");
+  });
+
+  it("shows refinement chips under the grid for RECOVER", () => {
+    renderCards(
+      makeDecision([makeCard({ productId: "p-1", title: "Product 1" })], "RECOVER", {
+        refinementPrompt: "Would you like to narrow it down?",
+        refinementOptions: ["Under $50", "Size M"],
+      }),
+    );
+
+    expect(screen.getByText("Would you like to narrow it down?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Under $50" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Size M" })).toBeTruthy();
+    expect(screen.getByText("Refine to see more options")).toBeTruthy();
+
+    // The chips render after (below) the product grid in document order.
+    const section = screen.getByRole("region", { name: "Recovery suggestions" });
+    const grid = section.querySelector(".grid");
+    const chips = section.querySelector("[aria-label='Refine your search']");
+    expect(grid).toBeTruthy();
+    expect(chips).toBeTruthy();
+    expect(grid!.compareDocumentPosition(chips!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("refines in place when a chip is clicked", async () => {
+    const refined = makeDecision(
+      [makeCard({ productId: "p-2", variantId: "v-2", title: "Refined Product" })],
+      "RECOVER",
+    );
+    refined.sessionId = "sess-1";
+
+    let refineBody: Record<string, unknown> | null = null;
+    globalThis.fetch = (async (input: any, init?: any) => {
+      if (String(input).includes("/deco/invoke/")) {
+        refineBody = JSON.parse(String(init?.body ?? "{}"));
+        return new Response(JSON.stringify(refined), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error(`Unexpected fetch in component test: ${input}`);
+    }) as typeof fetch;
+
+    const decision = makeDecision([makeCard({ productId: "p-1", title: "Product 1" })], "RECOVER", {
+      refinementOptions: ["Under $50"],
+    });
+    decision.sessionId = "sess-1";
+
+    renderCards(decision);
+
+    expect(screen.getByText("Product 1")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Under $50" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Refined Product")).toBeTruthy();
+    });
+
+    expect(screen.queryByText("Product 1")).toBeNull();
+    expect(refineBody).toMatchObject({
+      action: "refine",
+      sessionId: "sess-1",
+      userResponse: "Under $50",
+    });
+  });
+
+  it("sends a single refine request even if the chip is double-clicked", async () => {
+    let refineCalls = 0;
+    let resolveRefine!: (response: Response) => void;
+    globalThis.fetch = ((input: RequestInfo | URL) => {
+      if (!String(input).includes("/deco/invoke/")) {
+        throw new Error(`Unexpected fetch in component test: ${input}`);
+      }
+      refineCalls++;
+      return new Promise<Response>((resolve) => {
+        resolveRefine = resolve;
+      });
+    }) as typeof fetch;
+
+    const decision = makeDecision([makeCard({ productId: "p-1", title: "Product 1" })], "RECOVER", {
+      refinementOptions: ["Under $50"],
+    });
+
+    renderCards(decision);
+
+    const chip = screen.getByRole("button", { name: "Under $50" }) as HTMLButtonElement;
+    fireEvent.click(chip);
+    fireEvent.click(chip);
+
+    // While the request is in flight the chip is disabled — no second POST.
+    expect(chip.disabled).toBe(true);
+    expect(refineCalls).toBe(1);
+
+    resolveRefine(
+      new Response("null", { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    await waitFor(() => expect(refineCalls).toBe(1));
+  });
+
+  it("uses green as icon-only (no text claims) for satisfied hard constraints", () => {
+    renderCards(
+      makeDecision([makeCard({ productId: "p-1", title: "Product 1", satisfied: ["size"] })]),
+    );
+
+    // The success badge is a pure icon: role=img with an aria-label, no text.
+    const badge = screen.getByRole("img", { name: "Satisfies size" });
+    expect(badge.closest("span")!.textContent).toBe("");
+
+    // No shopper-facing string repeats the green claim as text.
+    expect(screen.queryByText(/Satisfies size/)).toBeNull();
+  });
+
+  it("keeps the previous cards and shows a retry note when refine fails", async () => {
+    globalThis.fetch = (async (input: any) => {
+      if (String(input).includes("/deco/invoke/")) {
+        return new Response("null", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error(`Unexpected fetch in component test: ${input}`);
+    }) as typeof fetch;
+
+    const decision = makeDecision([makeCard({ productId: "p-1", title: "Product 1" })], "RECOVER", {
+      refinementOptions: ["Under $50"],
+    });
+
+    renderCards(decision);
+
+    fireEvent.click(screen.getByRole("button", { name: "Under $50" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Showing the previous matches/)).toBeTruthy();
+    });
+    expect(screen.getByText("Product 1")).toBeTruthy();
   });
 });

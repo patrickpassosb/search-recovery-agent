@@ -1,6 +1,11 @@
 import type { CatalogProduct, CatalogVariant } from "../catalog/schema.js";
 import type { CatalogCandidate } from "../domain/cards.js";
-import { stripPlural } from "../domain/constraints.js";
+import {
+  CATEGORY_SYNONYMS,
+  normalize,
+  normalizeSynonym,
+  stripPlural,
+} from "../domain/constraints.js";
 
 /**
  * Bridge between the catalog adapter's `CatalogProduct`/`CatalogVariant`
@@ -187,6 +192,19 @@ export function canonicalCategory(categoryPath: string[]): string {
   return slug;
 }
 
+/**
+ * Resolve the candidate's category attribute. The catalog categoryPath is
+ * authoritative: any non-empty canonicalized path result is preserved as-is,
+ * even when it is not a constraint-solver category. Only when the path
+ * carries NO category at all (empty path / empty leaf — e.g. the Shopify demo
+ * store leaves shoes uncategorized) does the product title provide evidence.
+ */
+function resolveCategory(product: CatalogProduct): string {
+  const fromPath = canonicalCategory(product.categoryPath);
+  if (fromPath !== "" && fromPath !== "uncategorized") return fromPath;
+  return categoryFromTitle(product.title) ?? "";
+}
+
 /** Synthesize a URL-safe handle from a product title (the catalog has no handle). */
 export function synthesizeHandle(title: string, productId: string): string {
   const slug = title
@@ -198,6 +216,40 @@ export function synthesizeHandle(title: string, productId: string): string {
   return slug.length > 0 ? slug : productId;
 }
 
+/** Canonical category values the constraint extractor can produce. */
+const KNOWN_CATEGORIES = new Set(Object.values(CATEGORY_SYNONYMS));
+
+/** Multi-word synonym surfaces, longest first (folded before tokenization). */
+const MULTIWORD_SURFACES = Object.keys(CATEGORY_SYNONYMS)
+  .filter((s) => s.includes(" "))
+  .sort((a, b) => b.length - a.length);
+
+/**
+ * Derive a canonical category from the product title. Used only as an
+ * evidence fallback when the catalog categoryPath carries no category at
+ * all (e.g. the Shopify demo store leaves shoes uncategorized). The
+ * title is real catalog evidence, not invented; when no synonym surface
+ * appears in the title the result is `undefined` (unknown). When several
+ * surfaces match, the LAST token wins — in English product titles the head
+ * noun ("High Top Canvas Shoes") carries the category.
+ */
+function categoryFromTitle(title: string): string | undefined {
+  // Fold multi-word surfaces ("flip flops") into a single canonical token
+  // before splitting on punctuation so hyphens can't split phrases twice.
+  let folded = ` ${normalize(title)} `;
+  for (const surface of MULTIWORD_SURFACES) {
+    folded = folded
+      .split(` ${surface} `)
+      .join(` ${CATEGORY_SYNONYMS[surface]} `);
+  }
+  const tokens = folded.trim().split(/[^a-z0-9]+/).filter(Boolean);
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const canonical = normalizeSynonym(tokens[i], CATEGORY_SYNONYMS);
+    if (KNOWN_CATEGORIES.has(canonical)) return canonical;
+  }
+  return undefined;
+}
+
 /** Read a single option value by name from a variant's options list. */
 function optionValue(
   variant: CatalogVariant,
@@ -207,6 +259,14 @@ function optionValue(
     (o) => o.name.toLowerCase() === name.toLowerCase(),
   );
   return opt?.value;
+}
+
+/** Read the size option, tolerating scoped names ("Shoe size", "Women's Size"). */
+function sizeOptionValue(variant: CatalogVariant): string | undefined {
+  return (
+    optionValue(variant, "Size") ??
+    variant.options.find((o) => o.name.toLowerCase().includes("size"))?.value
+  );
 }
 
 /**
@@ -234,8 +294,8 @@ export function toCatalogCandidate(
       value: o.value,
     })),
     attributes: {
-      category: canonicalCategory(product.categoryPath),
-      size: optionValue(variant, "Size"),
+      category: resolveCategory(product),
+      size: sizeOptionValue(variant),
       color: optionValue(variant, "Color"),
       compatibility: undefined,
       intendedUse: undefined,

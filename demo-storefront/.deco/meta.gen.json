@@ -2,7 +2,7 @@
   "major": 1,
   "version": "1.0.0",
   "namespace": "site",
-  "site": "storefront",
+  "site": "demo-storefront",
   "manifest": {
     "blocks": {
       "sections": {
@@ -287,8 +287,7 @@
         "title": "site/loaders/recoveryGateway.ts",
         "type": "object",
         "required": [
-          "__resolveType",
-          "query"
+          "__resolveType"
         ],
         "properties": {
           "__resolveType": {
@@ -300,6 +299,7 @@
           },
           "query": {
             "type": "string",
+            "nullable": true,
             "description": "Shopper query that failed native search.",
             "title": "Query"
           },
@@ -311,6 +311,28 @@
             "nullable": true,
             "description": "Native result IDs (empty when native search returned zero results).",
             "title": "NativeResultIds"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "evaluate",
+              "refine"
+            ],
+            "nullable": true,
+            "description": "Action: `evaluate` (default) or `refine` (continue an existing session).",
+            "title": "Action"
+          },
+          "sessionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Session id (required for `refine`).",
+            "title": "SessionId"
+          },
+          "userResponse": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shopper's refinement response (required for `refine`).",
+            "title": "UserResponse"
           }
         }
       },
@@ -3370,40 +3392,40 @@
                     "type": "string",
                     "nullable": true,
                     "title": "Loading",
-                    "default": "Buscando…"
+                    "default": "Searching…"
                   },
                   "suggestionsTitle": {
                     "type": "string",
                     "nullable": true,
                     "title": "Suggestions title",
-                    "default": "Produtos sugeridos"
+                    "default": "Suggested products"
                   },
                   "seeAll": {
                     "type": "string",
                     "nullable": true,
                     "title": "See all results",
-                    "default": "Ver todos os resultados"
+                    "default": "See all results"
                   },
                   "empty": {
                     "type": "string",
                     "nullable": true,
                     "title": "Empty state",
                     "description": "`{term}` is replaced with what the shopper typed",
-                    "default": "Nenhum produto encontrado para “{term}”."
+                    "default": "No products found for “{term}”."
                   },
                   "searchAriaLabel": {
                     "type": "string",
                     "nullable": true,
                     "title": "Search accessible name",
                     "description": "Accessible name of the search trigger, input and dialog",
-                    "default": "Buscar"
+                    "default": "Search"
                   },
                   "closeAriaLabel": {
                     "type": "string",
                     "nullable": true,
                     "title": "Close accessible name",
                     "description": "Accessible name of the close button and the backdrop",
-                    "default": "Fechar busca"
+                    "default": "Close search"
                   }
                 },
                 "description": "Copy shown inside the header search modal\n\nNot read by `Searchbar` itself: it lives here so the whole search copy set\n(placeholder + modal strings) is one group in the CMS, and Header forwards\nit to `SearchModal`.",

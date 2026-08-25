@@ -1,5 +1,8 @@
-import { ShopperAgent } from "../src/agents/shopper.js";
+import { ShopperAgent, evaluateRecovery } from "../src/agents/shopper.js";
 import { getMerchant } from "../src/config/merchants.js";
+import type { CatalogProduct } from "../src/catalog/schema.js";
+import type { CatalogAdapter, SearchResult } from "../src/adapters/interfaces.js";
+import type { ShopperConstraint } from "../src/domain/schemas.js";
 
 /**
  * Stub-mode eval suite (W05).
@@ -15,6 +18,9 @@ interface Fixture {
   query: string;
   nativeResultIds: string[];
   expectRoute: "NATIVE_OK" | "RECOVER" | "CLARIFY";
+  expectStrategy?: string | null;
+  /** When true, CLARIFY fixtures must carry zero cards (no padding). */
+  expectZeroCards?: boolean;
 }
 
 const FIXTURES: Fixture[] = [
@@ -36,6 +42,25 @@ const FIXTURES: Fixture[] = [
     nativeResultIds: [],
     expectRoute: "CLARIFY",
   },
+  // SR-IMPL regression: category-constrained wording with no exact catalog
+  // coverage must still recover via constraint-anchored repair.
+  {
+    name: "category-constrained-repair",
+    query: "running shoes for marathon under $150",
+    nativeResultIds: [],
+    expectRoute: "RECOVER",
+    expectStrategy: "QUERY_REPAIR",
+  },
+  // SR-IMPL edge fixture: shoe size 42 does not exist in the catalog
+  // (shoe sizes are US 1–10.5 / XS–XXL), so the decision must stay CLARIFY
+  // with zero cards — no padding.
+  {
+    name: "absent-size-no-padding",
+    query: "marathon running shoes size 42",
+    nativeResultIds: [],
+    expectRoute: "CLARIFY",
+    expectZeroCards: true,
+  },
 ];
 
 async function main(): Promise<void> {
@@ -55,11 +80,21 @@ async function main(): Promise<void> {
       nativeResultIds: f.nativeResultIds,
       sessionId: "eval",
     });
-    const ok = decision.route === f.expectRoute;
+    const okRoute = decision.route === f.expectRoute;
+    const okStrategy =
+      f.expectStrategy === undefined || decision.strategy === f.expectStrategy;
+    const okCards = !f.expectZeroCards || decision.cards.length === 0;
+    const okPrice =
+      f.name === "category-constrained-repair"
+        ? decision.cards.every((c) => c.price <= 150)
+        : true;
+    const ok = okRoute && okStrategy && okCards && okPrice;
     if (ok) pass++;
     else fail++;
     console.log(
-      `${ok ? "PASS" : "FAIL"} ${f.name}: route=${decision.route} (expected ${f.expectRoute})`,
+      `${ok ? "PASS" : "FAIL"} ${f.name}: route=${decision.route} (expected ${f.expectRoute})` +
+        (f.expectStrategy !== undefined ? ` strategy=${decision.strategy}` : "") +
+        (okRoute && !okPrice ? " [card price violates price_max]" : ""),
     );
   }
 
